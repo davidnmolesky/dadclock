@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dad Clock</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        #background-image {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.3;
+            z-index: 0;
+        }
+
+        .container {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            z-index: 1;
+            max-width: 800px;
+            width: 90%;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .clock {
+            font-size: 5em;
+            font-weight: bold;
+            margin: 20px 0;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+            letter-spacing: 0.05em;
+        }
+
+        .date {
+            font-size: 2em;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .day {
+            font-size: 2.5em;
+            margin: 20px 0;
+            font-weight: 600;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .weather {
+            font-size: 1.5em;
+            margin: 30px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+        }
+
+        .weather-icon {
+            font-size: 3em;
+            margin: 10px 0;
+        }
+
+        .weather-details {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .weather-detail {
+            margin: 10px;
+        }
+
+        .weather-location {
+            font-size: 1.2em;
+            opacity: 0.9;
+            margin-bottom: 10px;
+        }
+
+        #weather-error {
+            color: #ffcccc;
+            font-size: 0.9em;
+        }
+
+        @media (max-width: 768px) {
+            .clock {
+                font-size: 3em;
+            }
+            
+            .date, .day {
+                font-size: 1.5em;
+            }
+            
+            h1 {
+                font-size: 2em;
+            }
+            
+            .weather {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <img id="background-image" src="" alt="">
+    
+    <div class="container">
+        <h1>🕰️ Dad Clock</h1>
+        
+        <div class="clock" id="clock">00:00:00</div>
+        
+        <div class="date" id="date">Loading...</div>
+        
+        <div class="day" id="day">Loading...</div>
+        
+        <div class="weather" id="weather">
+            <div class="weather-location" id="weather-location">📍 Loading location...</div>
+            <div class="weather-icon" id="weather-icon">⏳</div>
+            <div id="weather-temp">--°</div>
+            <div id="weather-description">Loading weather...</div>
+            <div class="weather-details">
+                <div class="weather-detail">
+                    💧 Humidity: <span id="weather-humidity">--</span>%
+                </div>
+                <div class="weather-detail">
+                    💨 Wind: <span id="weather-wind">--</span> km/h
+                </div>
+            </div>
+            <div id="weather-error" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        // Clock functionality
+        function updateClock() {
+            const now = new Date();
+            
+            // Update time
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const seconds = String(now.getSeconds()).padStart(2, '0');
+            document.getElementById('clock').textContent = `${hours}:${minutes}:${seconds}`;
+            
+            // Update date
+            const options = { year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('date').textContent = now.toLocaleDateString('en-US', options);
+            
+            // Update day of week
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            document.getElementById('day').textContent = days[now.getDay()];
+        }
+
+        // Weather functionality
+        async function getWeather() {
+            try {
+                // First, get user's location
+                if (!navigator.geolocation) {
+                    throw new Error('Geolocation is not supported by your browser');
+                }
+
+                navigator.geolocation.getCurrentPosition(
+                    async (position) => {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        
+                        // Using Open-Meteo API (free, no API key required)
+                        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`;
+                        const geoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
+                        
+                        try {
+                            const [weatherResponse, geoResponse] = await Promise.all([
+                                fetch(weatherUrl),
+                                fetch(geoUrl)
+                            ]);
+                            
+                            const weatherData = await weatherResponse.json();
+                            const geoData = await geoResponse.json();
+                            
+                            // Update location
+                            const locationText = geoData.city || geoData.locality || geoData.principalSubdivision || 'Your Location';
+                            document.getElementById('weather-location').textContent = `📍 ${locationText}`;
+                            
+                            // Update weather
+                            const temp = Math.round(weatherData.current.temperature_2m);
+                            const humidity = weatherData.current.relative_humidity_2m;
+                            const windSpeed = Math.round(weatherData.current.wind_speed_10m);
+                            const weatherCode = weatherData.current.weather_code;
+                            
+                            document.getElementById('weather-temp').textContent = `${temp}°C`;
+                            document.getElementById('weather-humidity').textContent = humidity;
+                            document.getElementById('weather-wind').textContent = windSpeed;
+                            
+                            // Map weather codes to icons and descriptions
+                            const weatherInfo = getWeatherInfo(weatherCode);
+                            document.getElementById('weather-icon').textContent = weatherInfo.icon;
+                            document.getElementById('weather-description').textContent = weatherInfo.description;
+                            
+                        } catch (error) {
+                            console.error('Error fetching weather:', error);
+                            showWeatherError('Unable to fetch weather data');
+                        }
+                    },
+                    (error) => {
+                        console.error('Geolocation error:', error);
+                        showWeatherError('Please enable location access to see weather');
+                    }
+                );
+            } catch (error) {
+                console.error('Weather error:', error);
+                showWeatherError(error.message);
+            }
+        }
+
+        function getWeatherInfo(code) {
+            // WMO Weather interpretation codes
+            const weatherCodes = {
+                0: { icon: '☀️', description: 'Clear sky' },
+                1: { icon: '🌤️', description: 'Mainly clear' },
+                2: { icon: '⛅', description: 'Partly cloudy' },
+                3: { icon: '☁️', description: 'Overcast' },
+                45: { icon: '🌫️', description: 'Foggy' },
+                48: { icon: '🌫️', description: 'Foggy' },
+                51: { icon: '🌦️', description: 'Light drizzle' },
+                53: { icon: '🌦️', description: 'Moderate drizzle' },
+                55: { icon: '🌧️', description: 'Dense drizzle' },
+                61: { icon: '🌧️', description: 'Slight rain' },
+                63: { icon: '🌧️', description: 'Moderate rain' },
+                65: { icon: '🌧️', description: 'Heavy rain' },
+                71: { icon: '🌨️', description: 'Slight snow' },
+                73: { icon: '🌨️', description: 'Moderate snow' },
+                75: { icon: '❄️', description: 'Heavy snow' },
+                77: { icon: '❄️', description: 'Snow grains' },
+                80: { icon: '🌦️', description: 'Slight rain showers' },
+                81: { icon: '🌧️', description: 'Moderate rain showers' },
+                82: { icon: '⛈️', description: 'Violent rain showers' },
+                85: { icon: '🌨️', description: 'Slight snow showers' },
+                86: { icon: '🌨️', description: 'Heavy snow showers' },
+                95: { icon: '⛈️', description: 'Thunderstorm' },
+                96: { icon: '⛈️', description: 'Thunderstorm with hail' },
+                99: { icon: '⛈️', description: 'Thunderstorm with heavy hail' }
+            };
+            
+            return weatherCodes[code] || { icon: '🌡️', description: 'Weather data unavailable' };
+        }
+
+        function showWeatherError(message) {
+            document.getElementById('weather-error').textContent = message;
+            document.getElementById('weather-error').style.display = 'block';
+            document.getElementById('weather-icon').textContent = '❌';
+            document.getElementById('weather-description').textContent = 'Weather unavailable';
+        }
+
+        // Random image functionality
+        const images = [
+            'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&q=80', // Mountain
+            'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1920&q=80', // Beach
+            'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1920&q=80', // Forest
+            'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=1920&q=80', // Nature
+            'https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=1920&q=80', // Lake
+            'https://images.unsplash.com/photo-1426604966848-d7adac402bff?w=1920&q=80', // Woods
+            'https://images.unsplash.com/photo-1518173946687-a4c8892bbd9f?w=1920&q=80', // Coast
+            'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?w=1920&q=80', // Sunset
+        ];
+
+        function updateBackgroundImage() {
+            const now = new Date();
+            const hourIndex = now.getHours() % images.length;
+            const imageElement = document.getElementById('background-image');
+            imageElement.src = images[hourIndex];
+        }
+
+        // Initialize
+        updateClock();
+        setInterval(updateClock, 1000);
+        
+        updateBackgroundImage();
+        setInterval(updateBackgroundImage, 3600000); // Update every hour
+        
+        getWeather();
+        setInterval(getWeather, 600000); // Update weather every 10 minutes
+    </script>
+</body>
+</html>
